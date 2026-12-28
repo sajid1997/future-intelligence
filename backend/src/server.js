@@ -8,19 +8,43 @@ const { askAI, generateForecast } = require("./services/ai");
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin(origin, callback) {
+    // Allow non-browser clients (for example curl/Postman) without an Origin header.
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origin is not allowed by CORS"));
+  }
+}));
+app.use(express.json({ limit: "20kb" }));
 
 
 // =========================
 // HEALTH CHECK
 // =========================
 
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "OK",
-    message: "Future Intelligence Backend is running"
-  });
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({
+      status: "OK",
+      database: "connected",
+      message: "Future Intelligence Backend is running"
+    });
+  } catch (error) {
+    console.error("Health check failed:", error.message);
+    res.status(503).json({
+      status: "DEGRADED",
+      database: "unavailable",
+      message: "Backend is running but the database is unavailable"
+    });
+  }
 });
 
 
@@ -30,11 +54,19 @@ app.get("/api/health", (req, res) => {
 
 app.post("/api/queries", async (req, res) => {
   try {
-    const { question } = req.body;
+    const question = typeof req.body?.question === "string"
+      ? req.body.question.trim()
+      : "";
 
-    if (!question || !question.trim()) {
+    if (!question) {
       return res.status(400).json({
         error: "Question is required"
+      });
+    }
+
+    if (question.length > 2000) {
+      return res.status(400).json({
+        error: "Question must be 2,000 characters or fewer"
       });
     }
 
@@ -85,7 +117,7 @@ app.post("/api/queries", async (req, res) => {
     );
 
     res.status(500).json({
-      error: error.message
+      error: "Unable to complete the request. Check the server logs."
     });
   }
 });
@@ -132,12 +164,23 @@ app.post("/api/predictions", async (req, res) => {
       probability,
       confidence,
       time_horizon
-    } = req.body;
+    } = req.body || {};
 
-    if (!query_id || !prediction) {
+    if (!Number.isInteger(Number(query_id)) || Number(query_id) <= 0 ||
+        typeof prediction !== "string" || !prediction.trim()) {
       return res.status(400).json({
         error: "query_id and prediction are required"
       });
+    }
+
+    if (probability !== undefined && probability !== null &&
+        (!Number.isFinite(Number(probability)) || Number(probability) < 0 || Number(probability) > 100)) {
+      return res.status(400).json({ error: "probability must be between 0 and 100" });
+    }
+
+    if (confidence !== undefined && confidence !== null &&
+        !["Low", "Medium", "High"].includes(confidence)) {
+      return res.status(400).json({ error: "confidence must be Low, Medium, or High" });
     }
 
     const result = await pool.query(
@@ -184,6 +227,9 @@ app.post("/api/predictions", async (req, res) => {
 app.get("/api/predictions/:queryId", async (req, res) => {
   try {
     const { queryId } = req.params;
+    if (!/^\\d+$/.test(queryId) || Number(queryId) <= 0) {
+      return res.status(400).json({ error: "queryId must be a positive integer" });
+    }
 
     const result = await pool.query(
       `
@@ -216,12 +262,18 @@ app.get("/api/predictions/:queryId", async (req, res) => {
 
 app.post("/api/ai/test", async (req, res) => {
   try {
-    const { prompt } = req.body;
+    const prompt = typeof req.body?.prompt === "string"
+      ? req.body.prompt.trim()
+      : "";
 
-    if (!prompt || !prompt.trim()) {
+    if (!prompt) {
       return res.status(400).json({
         error: "Prompt is required"
       });
+    }
+
+    if (prompt.length > 4000) {
+      return res.status(400).json({ error: "Prompt must be 4,000 characters or fewer" });
     }
 
     const answer = await askAI(prompt);
