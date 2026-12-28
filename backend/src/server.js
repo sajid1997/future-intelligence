@@ -146,7 +146,7 @@ app.get("/api/queries", async (req, res) => {
     );
 
     res.status(500).json({
-      error: error.message
+      error: "Unable to complete the request. Check the server logs."
     });
   }
 });
@@ -183,6 +183,11 @@ app.post("/api/predictions", async (req, res) => {
       return res.status(400).json({ error: "confidence must be Low, Medium, or High" });
     }
 
+    if (time_horizon !== undefined && time_horizon !== null &&
+        (typeof time_horizon !== "string" || time_horizon.length > 100)) {
+      return res.status(400).json({ error: "time_horizon must be a string of 100 characters or fewer" });
+    }
+
     const result = await pool.query(
       `
       INSERT INTO predictions
@@ -214,7 +219,7 @@ app.post("/api/predictions", async (req, res) => {
     );
 
     res.status(500).json({
-      error: error.message
+      error: "Unable to complete the request. Check the server logs."
     });
   }
 });
@@ -250,7 +255,7 @@ app.get("/api/predictions/:queryId", async (req, res) => {
     );
 
     res.status(500).json({
-      error: error.message
+      error: "Unable to complete the request. Check the server logs."
     });
   }
 });
@@ -289,7 +294,7 @@ app.post("/api/ai/test", async (req, res) => {
     );
 
     res.status(500).json({
-      error: error.message
+      error: "Unable to complete the request. Check the server logs."
     });
   }
 });
@@ -312,6 +317,15 @@ pool.query("SELECT NOW()", (err) => {
   }
 });
 
+
+// Keep unexpected errors from exposing stack traces or internal details to clients.
+app.use((error, req, res, next) => {
+  console.error("Unhandled API error:", error.message);
+  const status = error.message === "Origin is not allowed by CORS" ? 403 : 500;
+  res.status(status).json({
+    error: status === 403 ? "Origin is not allowed" : "Internal server error"
+  });
+});
 
 // =========================
 // START SERVER
