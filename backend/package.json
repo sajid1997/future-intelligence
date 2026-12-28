@@ -1,5 +1,5 @@
 {
-  "name": "future-intelligence-backend",
+  "name": "backend",
   "version": "1.0.0",
   "private": true,
   "description": "Express API and AI forecasting service for Future Intelligence Platform",
