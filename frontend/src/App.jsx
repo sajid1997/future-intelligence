@@ -1,6 +1,10 @@
 
 import { useState, useEffect } from "react";
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
+).replace(/\\/$/, "");
+
 function App() {
   const [question, setQuestion] = useState("");
   const [queries, setQueries] = useState([]);
@@ -9,11 +13,15 @@ function App() {
 
   // Load recent research from backend
   useEffect(() => {
-    fetch("http://localhost:5000/api/queries")
-      .then((response) => response.json())
+    fetch(`${API_BASE_URL}/api/queries`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Unable to load recent research");
+        }
+        return response.json();
+      })
       .then((data) => {
-        console.log("Queries loaded:", data);
-        setQueries(data);
+        setQueries(Array.isArray(data) ? data : []);
       })
       .catch((error) => {
         console.error("Failed to load queries:", error);
@@ -28,7 +36,7 @@ function App() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/queries",
+        `${API_BASE_URL}/api/queries`,
         {
           method: "POST",
           headers: {
@@ -81,7 +89,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/predictions/${query.query_id}`
+        `${API_BASE_URL}/api/predictions/${query.query_id}`
       );
 
       const data = await response.json();
