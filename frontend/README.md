@@ -4,7 +4,7 @@ React frontend built with Vite for the Future Intelligence forecasting applicati
 
 ## Requirements
 
-- Node.js 20 or later
+- Node.js 20.19+ or 22.12+ (required by the current Vite version)
 - The Future Intelligence backend running locally or at a configured API URL
 
 ## Setup
