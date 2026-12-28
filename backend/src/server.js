@@ -70,45 +70,58 @@ app.post("/api/queries", async (req, res) => {
       });
     }
 
-    const queryResult = await pool.query(
-      `
-      INSERT INTO research_queries (question)
-      VALUES ($1)
-      RETURNING *
-      `,
-      [question]
-    );
-
-    const query = queryResult.rows[0];
-
+    // Generate the forecast before writing anything to the database.
     const forecast = await generateForecast(question);
+    const client = await pool.connect();
 
-    const predictionResult = await pool.query(
-      `
-      INSERT INTO predictions
-      (
-        query_id,
-        prediction,
-        probability,
-        confidence,
-        time_horizon
-      )
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING *
-      `,
-      [
-        query.query_id,
-        forecast.prediction,
-        forecast.probability,
-        forecast.confidence,
-        forecast.time_horizon
-      ]
-    );
+    let query;
+    let prediction;
 
-    res.json({
-      query: query,
-      prediction: predictionResult.rows[0]
-    });
+    try {
+      await client.query("BEGIN");
+
+      const queryResult = await client.query(
+        `
+        INSERT INTO research_queries (question)
+        VALUES ($1)
+        RETURNING *
+        `,
+        [question]
+      );
+      query = queryResult.rows[0];
+
+      const predictionResult = await client.query(
+        `
+        INSERT INTO predictions
+        (
+          query_id,
+          prediction,
+          probability,
+          confidence,
+          time_horizon
+        )
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING *
+        `,
+        [
+          query.query_id,
+          forecast.prediction,
+          forecast.probability,
+          forecast.confidence,
+          forecast.time_horizon
+        ]
+      );
+      prediction = predictionResult.rows[0];
+
+      await client.query("COMMIT");
+    } catch (databaseError) {
+      await client.query("ROLLBACK");
+      throw databaseError;
+    } finally {
+      client.release();
+    }
+
+    res.json({ query, prediction });
 
   } catch (error) {
     console.error(
