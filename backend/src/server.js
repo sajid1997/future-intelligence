@@ -232,7 +232,7 @@ app.post("/api/predictions", async (req, res) => {
 app.get("/api/predictions/:queryId", async (req, res) => {
   try {
     const { queryId } = req.params;
-    if (!/^\\d+$/.test(queryId) || Number(queryId) <= 0) {
+    if (!/^\d+$/.test(queryId) || Number(queryId) <= 0) {
       return res.status(400).json({ error: "queryId must be a positive integer" });
     }
 
