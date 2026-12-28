@@ -17,6 +17,8 @@ npm install
 
 Copy `.env.example` to `.env` and set your local database URL and Gemini API key. Never commit `.env` or real API keys.
 
+Create a PostgreSQL database, then run [sql/schema.sql](./sql/schema.sql) against it to create the required `research_queries` and `predictions` tables.
+
 Required environment variables:
 - `DATABASE_URL`
 - `GEMINI_API_KEY`
